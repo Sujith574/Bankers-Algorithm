@@ -1,0 +1,15 @@
+{
+  "name": "bankers-algorithm-simulator",
+  "version": "1.0.0",
+  "description": "Modular Banker's Algorithm Simulation SaaS Platform",
+  "scripts": {
+    "start": "node backend/server.js",
+    "frontend": "cd frontend && npm run dev",
+    "backend": "node backend/server.js",
+    "dev": "npx concurrently \"npm run backend\" \"npm run frontend\"",
+    "build": "cd frontend && npm install && npm run build && cd ../backend && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
