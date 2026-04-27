@@ -1,0 +1,2252 @@
+﻿================================================================================
+BANKER'S ALGORITHM SIMULATOR - FULL SOURCE CODE
+================================================================================
+GitHub  : https://github.com/Sujith574/Bankers-Algorithm
+Live URL: https://bankers-simulator-771517741534.us-central1.run.app
+Author  : Vennela Barnana
+================================================================================
+
+
+================================================================================
+FILE: Dockerfile
+================================================================================
+# Stage 1: Build Frontend
+FROM node:20 AS build-client
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: Build Backend
+FROM node:20
+WORKDIR /app
+COPY backend/package*.json ./backend/
+RUN cd backend && npm install
+COPY backend/ ./backend/
+COPY --from=build-client /app/frontend/dist ./frontend/dist
+
+# Expose port (Cloud Run will inject PORT env)
+EXPOSE 8080
+
+# Start server
+CMD ["node", "backend/server.js"]
+
+
+================================================================================
+FILE: package.json  (root)
+================================================================================
+{
+  "name": "bankers-algorithm-simulator",
+  "version": "1.0.0",
+  "description": "Modular Banker's Algorithm Simulation SaaS Platform",
+  "scripts": {
+    "start": "node backend/server.js",
+    "frontend": "cd frontend && npm run dev",
+    "backend": "node backend/server.js",
+    "dev": "npx concurrently \"npm run backend\" \"npm run frontend\"",
+    "build": "cd frontend && npm install && npm run build && cd ../backend && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
+
+
+================================================================================
+FILE: .gitignore
+================================================================================
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+client/node_modules/
+
+# Build output
+frontend/dist/
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+Thumbs.db
+
+
+================================================================================
+FILE: frontend/index.html
+================================================================================
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>client</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+
+================================================================================
+FILE: frontend/vite.config.js
+================================================================================
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+
+
+================================================================================
+FILE: frontend/package.json
+================================================================================
+{
+  "name": "client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.13.6",
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^1.0.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "recharts": "^3.8.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.4.0",
+    "vite": "^8.0.1"
+  }
+}
+
+
+================================================================================
+FILE: frontend/src/index.css
+================================================================================
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --primary: #6366f1;
+  --primary-light: #818cf8;
+  --primary-dark: #4f46e5;
+  --secondary: #a855f7;
+  --secondary-light: #c084fc;
+  --accent: #22d3ee;
+  
+  --bg-main: #020617;
+  --bg-card: rgba(15, 23, 42, 0.6);
+  --bg-glass: rgba(30, 41, 59, 0.4);
+  
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  
+  --border-glass: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(99, 102, 241, 0.4);
+  
+  --success: #10b981;
+  --error: #ef4444;
+  --warning: #f59e0b;
+  
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.6;
+  font-weight: 400;
+
+  color-scheme: dark;
+  color: var(--text-main);
+  background-color: var(--bg-main);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent 40%),
+              radial-gradient(circle at bottom left, rgba(168, 85, 247, 0.08), transparent 40%),
+              var(--bg-main);
+  background-attachment: fixed;
+}
+
+#root {
+  width: 100%;
+}
+
+a {
+  color: var(--primary-light);
+  text-decoration: inherit;
+  transition: color 0.2s;
+}
+
+a:hover {
+  color: var(--primary);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+
+code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9em;
+  background: var(--bg-glass);
+  padding: 0.2em 0.4em;
+  border-radius: 4px;
+  border: 1px solid var(--border-glass);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+input, select, textarea {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bg-glass);
+  border-radius: 10px;
+  border: 2px solid var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-dim);
+}
+
+
+
+================================================================================
+FILE: frontend/src/App.css
+================================================================================
+.app-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+}
+
+/* Hero Section Styling */
+.hero {
+  text-align: center;
+  padding: 4rem 0 2rem;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.hero h1 {
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, var(--text-main) 30%, var(--primary-light) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero p {
+  color: var(--text-muted);
+  font-size: 1.25rem;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* Dashboard Layout */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Card Styling */
+.card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass);
+  border-radius: 1.5rem;
+  padding: 2rem;
+  box-shadow: var(--shadow-xl);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+.card:hover {
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+/* Controls Section */
+.controls-section {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+/* Button Styling */
+button {
+  padding: 0.75rem 1.5rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  border: 1px solid transparent;
+}
+
+button.primary {
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.39);
+}
+
+button.primary:hover {
+  background: var(--primary-dark);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.23);
+}
+
+button.secondary {
+  background: var(--bg-glass);
+  color: var(--text-main);
+  border-color: var(--border-glass);
+}
+
+button.secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
+}
+
+button.danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--error);
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+button.danger:hover {
+  background: var(--error);
+  color: white;
+  transform: translateY(-2px);
+}
+
+/* Matrix Styling */
+.matrix-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 2rem;
+}
+
+.matrix-card h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  font-size: 1.25rem;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-glass);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+th {
+  background: var(--bg-glass);
+  padding: 1rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+td {
+  padding: 0.75rem;
+  border-top: 1px solid var(--border-glass);
+  text-align: center;
+}
+
+td input {
+  width: 50px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-glass);
+  border-radius: 0.4rem;
+  padding: 0.5rem;
+  color: white;
+  text-align: center;
+  transition: all 0.2s;
+}
+
+td input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--border-focus);
+}
+
+/* Visualization Styling */
+.visualization-container {
+  margin-top: 2rem;
+}
+
+.step-item {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--bg-glass);
+  border-left: 4px solid var(--primary);
+}
+
+.step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.step-pid {
+  font-weight: 700;
+  color: var(--primary-light);
+}
+
+/* Sidebar Styling */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.sidebar h3 {
+  font-size: 1.1rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+}
+
+/* Status Badges */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 1rem;
+  border-radius: 2rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.status-safe {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.status-unsafe {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* Modal Styling */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  width: 90%;
+  max-width: 500px;
+}
+
+.modal h2 {
+  margin-bottom: 1.5rem;
+}
+
+.input-group {
+  margin-bottom: 1.25rem;
+}
+
+.input-group label {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.input-group input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-glass);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: white;
+}
+
+/* Footer Styling */
+.app-footer {
+  text-align: center;
+  padding: 4rem 0 2rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.footer-tagline {
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.footer-credit {
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--primary-light), var(--secondary-light));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Mobile Adjustments */
+@media (max-width: 640px) {
+  .app-container {
+    padding: 1rem;
+  }
+  
+  .hero {
+    padding: 2rem 0;
+  }
+  
+  .matrix-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .controls-section button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   HERO BADGE (input page)
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: var(--primary-light);
+  padding: 0.35rem 1rem;
+  border-radius: 2rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 1.25rem;
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   SECTION HEADER
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.section-header {
+  margin-bottom: 1.5rem;
+}
+
+.section-title {
+  font-size: 1.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.section-desc {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   AVAILABLE RESOURCE INPUT CELLS
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.avail-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.avail-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.avail-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.avail-input {
+  width: 100%;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border-glass);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.25rem;
+  color: var(--text-main);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.avail-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--border-focus);
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   INFO CARD (how it works)
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.info-card {
+  background: rgba(99, 102, 241, 0.05) !important;
+  border-color: rgba(99, 102, 241, 0.15) !important;
+}
+
+.how-list {
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.9;
+}
+
+.how-list strong {
+  color: var(--text-main);
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   ERROR BANNER
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #f87171;
+  padding: 0.875rem 1.25rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.error-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #f87171;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0;
+  line-height: 1;
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   SPINNER
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   EXECUTE BUTTON GLOW
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+.btn-execute {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-execute::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  opacity: 0;
+  transition: opacity 0.3s;
+  border-radius: inherit;
+}
+
+.btn-execute:hover::before {
+  opacity: 0.15;
+}
+
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   RESULTS PAGE
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+
+/* Top navigation bar */
+.results-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border-glass);
+  position: sticky;
+  top: 0;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 100;
+  margin-bottom: 1rem;
+}
+
+.back-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  color: var(--text-muted);
+  padding: 0.5rem 1rem;
+  border-radius: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.back-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  transform: translateX(-2px);
+}
+
+.back-btn-right {
+  font-size: 0.875rem;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-main);
+}
+
+.nav-brand-icon {
+  color: var(--primary-light);
+}
+
+/* Status hero section */
+.results-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 2.5rem;
+  border-radius: 1.5rem;
+  border: 1px solid;
+}
+
+.results-hero--safe {
+  background: rgba(16, 185, 129, 0.06);
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.results-hero--safe .results-hero-icon {
+  color: var(--success);
+}
+
+.results-hero--safe .results-hero-title {
+  color: #34d399;
+}
+
+.results-hero--unsafe {
+  background: rgba(239, 68, 68, 0.06);
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+.results-hero--unsafe .results-hero-icon {
+  color: var(--error);
+}
+
+.results-hero--unsafe .results-hero-title {
+  color: #f87171;
+}
+
+.results-hero-icon {
+  flex-shrink: 0;
+}
+
+.results-hero-title {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  margin-bottom: 0.4rem;
+}
+
+.results-hero-sub {
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+/* Safe sequence badges */
+.safe-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.safe-seq-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin-right: 0.25rem;
+}
+
+.seq-badge {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  padding: 0.3rem 0.85rem;
+  border-radius: 2rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.seq-arrow {
+  color: var(--text-dim);
+}
+
+/* Stats row */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glass);
+  border-radius: 1rem;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1;
+}
+
+.stat-safe { color: var(--success); }
+.stat-unsafe { color: var(--error); }
+
+.stat-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+/* Tabs */
+.tabs-bar {
+  display: flex;
+  gap: 0.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-glass);
+  padding: 0.4rem;
+  border-radius: 0.9rem;
+  width: fit-content;
+}
+
+@media (max-width: 640px) {
+  .tabs-bar {
+    width: 100%;
+  }
+}
+
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.6rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: var(--text-main);
+  background: rgba(255,255,255,0.05);
+}
+
+.tab-btn--active {
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
+}
+
+.tab-panel {
+  min-height: 300px;
+}
+
+/* Unsafe info card */
+.unsafe-info {
+  text-align: center;
+  padding: 3rem 2rem;
+}
+
+/* Visualization in Results page */
+.visualization-container h3 {
+  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  color: var(--text-muted);
+}
+
+.execution-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Bottom CTA */
+.results-cta {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.btn-large {
+  padding: 0.875rem 2rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 640px) {
+  .results-hero {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+
+  .results-nav {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .tabs-bar {
+    overflow-x: auto;
+  }
+}
+
+
+================================================================================
+FILE: frontend/src/main.jsx
+================================================================================
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.jsx'
+
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
+
+
+================================================================================
+FILE: frontend/src/App.jsx
+================================================================================
+/**
+ * Main App Component â€” manages page navigation between Input and Results
+ */
+import React, { useState } from 'react';
+import Home from './pages/Home';
+import Results from './pages/Results';
+import './App.css';
+
+function App() {
+  // 'input' | 'results'
+  const [page, setPage] = useState('input');
+  const [simulationData, setSimulationData] = useState(null);
+
+  const handleSimulationComplete = (data) => {
+    setSimulationData(data);
+    setPage('results');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBack = () => {
+    setPage('input');
+    setSimulationData(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="App">
+      {page === 'input' && (
+        <Home onSimulationComplete={handleSimulationComplete} />
+      )}
+      {page === 'results' && (
+        <Results data={simulationData} onBack={handleBack} />
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+
+================================================================================
+FILE: frontend/src/pages/Home.jsx
+================================================================================
+import React, { useState, useEffect } from 'react';
+import { Play, RotateCcw, PlusCircle, TrendingUp, Database, Cpu, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import InputTable from '../components/InputTable';
+import { runSimulation, requestResources } from '../services/api';
+
+const Home = ({ onSimulationComplete }) => {
+    const [numProcesses] = useState(5);
+    const [numResources] = useState(3);
+    const [allocation, setAllocation] = useState([]);
+    const [max, setMax] = useState([]);
+    const [available, setAvailable] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+    const [showRequestModal, setShowRequestModal] = useState(false);
+    const [requestData, setRequestData] = useState({ processIdx: 0, request: [] });
+
+    useEffect(() => {
+        resetDefaults();
+    }, []);
+
+    const resetDefaults = () => {
+        setAvailable([3, 3, 2]);
+        setAllocation([
+            [0, 1, 0], [2, 0, 0], [3, 0, 2], [2, 1, 1], [0, 0, 2]
+        ]);
+        setMax([
+            [7, 5, 3], [3, 2, 2], [9, 0, 2], [2, 2, 2], [4, 3, 3]
+        ]);
+        setError(null);
+    };
+
+    const handleRun = async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const data = await runSimulation({ allocation, max, available });
+            // Navigate to results page with data
+            onSimulationComplete({ result: data, allocation, max, available });
+        } catch (err) {
+            setError('Communication failure with simulation server. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRequest = async () => {
+        try {
+            const res = await requestResources({ ...requestData, available, max, allocation });
+            if (res.error) return alert(res.error);
+            if (res.success) {
+                setAvailable(res.newState.available);
+                setAllocation(res.newState.allocation);
+                alert(res.message);
+                setShowRequestModal(false);
+            } else {
+                setError(res.message);
+            }
+        } catch (err) {
+            alert('Request failed.');
+        }
+    };
+
+    const resourceData = available.map((val, i) => ({
+        name: `R${i}`,
+        available: val,
+        total: val + allocation.reduce((acc, curr) => acc + (curr[i] || 0), 0)
+    }));
+
+    return (
+        <div className="app-container">
+            {/* â”€â”€ HERO â”€â”€ */}
+            <header className="hero">
+                <motion.div
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.8, ease: 'easeOut' }}
+                >
+                    <div className="hero-badge">
+                        <Cpu size={14} />
+                        <span>OS Deadlock Avoidance Engine</span>
+                    </div>
+                    <h1>Banker's Algorithm</h1>
+                    <p>Advanced Resource Allocation &amp; Deadlock Avoidance Simulator for Modern Distributed Systems.</p>
+                </motion.div>
+            </header>
+
+            {/* â”€â”€ ERROR BANNER â”€â”€ */}
+            <AnimatePresence>
+                {error && (
+                    <motion.div
+                        className="error-banner"
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                    >
+                        <AlertCircle size={18} />
+                        <span>{error}</span>
+                        <button className="error-close" onClick={() => setError(null)}>âœ•</button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* â”€â”€ CONTROLS â”€â”€ */}
+            <motion.div
+                className="controls-section"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.4 }}
+            >
+                <button onClick={handleRun} disabled={loading} className="primary btn-execute">
+                    <Play size={18} />
+                    {loading ? (
+                        <>
+                            <span className="spinner" />
+                            Analyzing...
+                        </>
+                    ) : 'Execute Simulation'}
+                </button>
+                <button onClick={() => setShowRequestModal(true)} className="secondary">
+                    <PlusCircle size={18} /> Resource Request
+                </button>
+                <button onClick={resetDefaults} className="danger">
+                    <RotateCcw size={18} /> System Reset
+                </button>
+            </motion.div>
+
+            {/* â”€â”€ DASHBOARD â”€â”€ */}
+            <div className="dashboard-grid">
+                <div className="main-content">
+                    <div className="section-header">
+                        <h2 className="section-title">System State Configuration</h2>
+                        <p className="section-desc">Define the allocation matrix and maximum demand for each process.</p>
+                    </div>
+                    <div className="matrix-container">
+                        <InputTable title="Allocation State" matrix={allocation} setMatrix={setAllocation} numResources={numResources} />
+                        <InputTable title="Maximum Demand" matrix={max} setMatrix={setMax} numResources={numResources} />
+                    </div>
+                </div>
+
+                <aside className="sidebar">
+                    {/* Utilization Chart */}
+                    <div className="card">
+                        <h3><TrendingUp size={18} /> System Utilization</h3>
+                        <div style={{ height: '220px', marginTop: '1.5rem' }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={resourceData}>
+                                    <defs>
+                                        <linearGradient id="barGrad0" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.9} />
+                                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0.3} />
+                                        </linearGradient>
+                                        <linearGradient id="barGrad1" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#a855f7" stopOpacity={0.9} />
+                                            <stop offset="95%" stopColor="#a855f7" stopOpacity={0.3} />
+                                        </linearGradient>
+                                        <linearGradient id="barGrad2" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.9} />
+                                            <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.3} />
+                                        </linearGradient>
+                                    </defs>
+                                    <XAxis dataKey="name" fontSize={12} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
+                                    <YAxis fontSize={12} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
+                                    <Tooltip
+                                        cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                                        contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', fontSize: '0.85rem' }}
+                                    />
+                                    <Bar dataKey="available" radius={[6, 6, 0, 0]} name="Available">
+                                        {resourceData.map((_, i) => (
+                                            <Cell key={i} fill={`url(#barGrad${i % 3})`} />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+
+                    {/* Available Vector */}
+                    <div className="card">
+                        <h3><Database size={18} /> Available Resources</h3>
+                        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem', marginBottom: '1rem' }}>
+                            System-wide free resource vector
+                        </p>
+                        <div className="avail-row">
+                            {available.map((val, i) => (
+                                <div key={i} className="avail-cell">
+                                    <span className="avail-label">R{i}</span>
+                                    <input
+                                        type="number"
+                                        value={val}
+                                        onChange={e => {
+                                            const a = [...available];
+                                            a[i] = parseInt(e.target.value) || 0;
+                                            setAvailable(a);
+                                        }}
+                                        className="avail-input"
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Info Card */}
+                    <div className="card info-card">
+                        <h3 style={{ color: 'var(--primary-light)', marginBottom: '0.75rem' }}>How it works</h3>
+                        <ol className="how-list">
+                            <li>Enter the <strong>Allocation</strong> and <strong>Maximum Demand</strong> matrices.</li>
+                            <li>Set the <strong>Available</strong> resource vector.</li>
+                            <li>Click <strong>Execute Simulation</strong> to run the safety algorithm.</li>
+                            <li>View the full step-by-step trace on the results page.</li>
+                        </ol>
+                    </div>
+                </aside>
+            </div>
+
+            {/* â”€â”€ REQUEST MODAL â”€â”€ */}
+            <AnimatePresence>
+                {showRequestModal && (
+                    <div className="modal-overlay" onClick={() => setShowRequestModal(false)}>
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                            className="modal card"
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <h2>Submit Process Request</h2>
+                            <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
+                                Request additional resources for a process using the Banker's protocol.
+                            </p>
+                            <div className="input-group">
+                                <label>Process ID (0 â€“ {numProcesses - 1})</label>
+                                <input
+                                    type="number"
+                                    value={requestData.processIdx}
+                                    onChange={e => setRequestData({ ...requestData, processIdx: parseInt(e.target.value) })}
+                                    placeholder="e.g. 0"
+                                    min={0}
+                                    max={numProcesses - 1}
+                                />
+                            </div>
+                            <div className="input-group">
+                                <label>Resource Vector (R0 &nbsp;R1 &nbsp;R2)</label>
+                                <div style={{ display: 'flex', gap: '10px' }}>
+                                    {[0, 1, 2].map(i => (
+                                        <input
+                                            key={i}
+                                            type="number"
+                                            placeholder="0"
+                                            min={0}
+                                            onChange={e => {
+                                                const r = [...(requestData.request.length === 3 ? requestData.request : [0, 0, 0])];
+                                                r[i] = parseInt(e.target.value) || 0;
+                                                setRequestData({ ...requestData, request: r });
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '12px', marginTop: '2rem' }}>
+                                <button className="primary" onClick={handleRequest} style={{ flex: 1 }}>Submit Request</button>
+                                <button className="secondary" onClick={() => setShowRequestModal(false)}>Cancel</button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* â”€â”€ FOOTER â”€â”€ */}
+            <footer className="app-footer">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}>
+                    <p className="footer-tagline">Computational OS Simulation Framework v2.0</p>
+                    <p className="footer-credit">Architected by Vennela Barnana</p>
+                </motion.div>
+            </footer>
+        </div>
+    );
+};
+
+export default Home;
+
+
+================================================================================
+FILE: frontend/src/pages/Results.jsx
+================================================================================
+import React, { useState, useEffect } from 'react';
+import {
+    ArrowLeft, ShieldCheck, ShieldAlert, ChevronRight,
+    Activity, CheckCircle2, BarChart2, Table2, Info
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+    BarChart, Bar, XAxis, YAxis, Tooltip,
+    ResponsiveContainer, Cell, Legend
+} from 'recharts';
+import Visualization from '../components/Visualization';
+
+/* â”€â”€â”€ tiny helper â”€â”€â”€ */
+const Pill = ({ children, variant = 'safe' }) => (
+    <span className={`status-badge status-${variant}`}>{children}</span>
+);
+
+/* â”€â”€â”€ Need Matrix derived from allocation + max â”€â”€â”€ */
+const NeedTable = ({ allocation, max, numResources }) => {
+    const need = allocation.map((row, i) => row.map((val, j) => max[i][j] - val));
+    return (
+        <div className="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Process</th>
+                        {Array.from({ length: numResources }).map((_, i) => <th key={i}>R{i}</th>)}
+                    </tr>
+                </thead>
+                <tbody>
+                    {need.map((row, i) => (
+                        <tr key={i}>
+                            <td><strong>P{i}</strong></td>
+                            {row.map((v, j) => (
+                                <td key={j} style={{ color: v <= 0 ? 'var(--success)' : 'inherit' }}>
+                                    {v}
+                                </td>
+                            ))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+/* â”€â”€â”€ Main Results Page â”€â”€â”€ */
+const Results = ({ data, onBack }) => {
+    const { result, allocation, max, available } = data;
+    const [currentStep, setCurrentStep] = useState(-1);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [activeTab, setActiveTab] = useState('trace'); // 'trace' | 'matrices' | 'chart'
+    const numResources = available.length;
+
+    /* Auto-play the execution steps when the page loads */
+    useEffect(() => {
+        if (result.safe && result.steps?.length > 0) {
+            let step = 0;
+            setIsPlaying(true);
+            const interval = setInterval(() => {
+                setCurrentStep(step);
+                step++;
+                if (step >= result.steps.length) {
+                    clearInterval(interval);
+                    setIsPlaying(false);
+                }
+            }, 900);
+            return () => clearInterval(interval);
+        }
+    }, [result]);
+
+    /* Resource chart data */
+    const chartData = available.map((val, i) => ({
+        name: `R${i}`,
+        Available: val,
+        Allocated: allocation.reduce((acc, row) => acc + (row[i] || 0), 0),
+        Total: val + allocation.reduce((acc, row) => acc + (row[i] || 0), 0),
+    }));
+
+    const tabs = [
+        { id: 'trace', label: 'Execution Trace', icon: <Activity size={15} /> },
+        { id: 'matrices', label: 'State Matrices', icon: <Table2 size={15} /> },
+        { id: 'chart', label: 'Resource Chart', icon: <BarChart2 size={15} /> },
+    ];
+
+    return (
+        <div className="app-container results-page">
+
+            {/* â”€â”€ TOP NAV â”€â”€ */}
+            <motion.nav
+                className="results-nav"
+                initial={{ opacity: 0, y: -16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5 }}
+            >
+                <button className="back-btn" onClick={onBack}>
+                    <ArrowLeft size={18} />
+                    <span>Back to Input</span>
+                </button>
+                <div className="nav-brand">
+                    <span className="nav-brand-icon">âŠ–</span>
+                    Banker's Algorithm
+                </div>
+                <button className="secondary back-btn-right" onClick={onBack}>
+                    ï¼‹ New Simulation
+                </button>
+            </motion.nav>
+
+            {/* â”€â”€ STATUS HERO â”€â”€ */}
+            <motion.section
+                className={`results-hero ${result.safe ? 'results-hero--safe' : 'results-hero--unsafe'}`}
+                initial={{ opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.6, delay: 0.1 }}
+            >
+                <div className="results-hero-icon">
+                    {result.safe
+                        ? <ShieldCheck size={52} strokeWidth={1.5} />
+                        : <ShieldAlert size={52} strokeWidth={1.5} />}
+                </div>
+                <div>
+                    <h1 className="results-hero-title">
+                        {result.safe ? 'System is in a Safe State' : 'Unsafe State Detected'}
+                    </h1>
+                    <p className="results-hero-sub">{result.message}</p>
+
+                    {result.safe && result.sequence?.length > 0 && (
+                        <div className="safe-sequence">
+                            <span className="safe-seq-label">Safe Sequence:</span>
+                            {result.sequence.map((p, i) => (
+                                <React.Fragment key={i}>
+                                    <motion.span
+                                        className="seq-badge"
+                                        initial={{ scale: 0.5, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={{ delay: 0.4 + i * 0.12 }}
+                                    >
+                                        {p}
+                                    </motion.span>
+                                    {i < result.sequence.length - 1 && (
+                                        <ChevronRight size={16} className="seq-arrow" />
+                                    )}
+                                </React.Fragment>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </motion.section>
+
+            {/* â”€â”€ STATS ROW â”€â”€ */}
+            <motion.div
+                className="stats-row"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+            >
+                <div className="stat-card">
+                    <span className="stat-num">{allocation.length}</span>
+                    <span className="stat-label">Processes</span>
+                </div>
+                <div className="stat-card">
+                    <span className="stat-num">{numResources}</span>
+                    <span className="stat-label">Resource Types</span>
+                </div>
+                <div className="stat-card">
+                    <span className="stat-num">{result.steps?.length ?? 0}</span>
+                    <span className="stat-label">Steps Executed</span>
+                </div>
+                <div className="stat-card">
+                    <span className={`stat-num ${result.safe ? 'stat-safe' : 'stat-unsafe'}`}>
+                        {result.safe ? 'SAFE' : 'UNSAFE'}
+                    </span>
+                    <span className="stat-label">Final Status</span>
+                </div>
+            </motion.div>
+
+            {/* â”€â”€ TABS â”€â”€ */}
+            <div className="tabs-bar">
+                {tabs.map(t => (
+                    <button
+                        key={t.id}
+                        className={`tab-btn ${activeTab === t.id ? 'tab-btn--active' : ''}`}
+                        onClick={() => setActiveTab(t.id)}
+                    >
+                        {t.icon} {t.label}
+                    </button>
+                ))}
+            </div>
+
+            {/* â”€â”€ TAB CONTENT â”€â”€ */}
+            <AnimatePresence mode="wait">
+                {activeTab === 'trace' && (
+                    <motion.div
+                        key="trace"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        className="tab-panel"
+                    >
+                        {result.safe ? (
+                            <Visualization steps={result.steps} currentStep={currentStep} />
+                        ) : (
+                            <div className="card unsafe-info">
+                                <Info size={24} style={{ color: 'var(--error)', marginBottom: '1rem' }} />
+                                <h3>No safe execution sequence exists.</h3>
+                                <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                                    The current resource allocation would lead to a deadlock.
+                                    Adjust the allocation or maximum demand matrices and try again.
+                                </p>
+                                <button className="primary" onClick={onBack} style={{ marginTop: '1.5rem', width: 'fit-content' }}>
+                                    <ArrowLeft size={16} /> Re-configure System
+                                </button>
+                            </div>
+                        )}
+                    </motion.div>
+                )}
+
+                {activeTab === 'matrices' && (
+                    <motion.div
+                        key="matrices"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        className="tab-panel"
+                    >
+                        <div className="matrix-container">
+                            {/* Allocation */}
+                            <div className="card matrix-card">
+                                <h3>Allocation Matrix</h3>
+                                <div className="table-wrapper">
+                                    <table>
+                                        <thead><tr><th>Process</th>{Array.from({ length: numResources }).map((_, i) => <th key={i}>R{i}</th>)}</tr></thead>
+                                        <tbody>
+                                            {allocation.map((row, i) => (
+                                                <tr key={i}>
+                                                    <td><strong>P{i}</strong></td>
+                                                    {row.map((v, j) => <td key={j}>{v}</td>)}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            {/* Maximum */}
+                            <div className="card matrix-card">
+                                <h3>Maximum Demand</h3>
+                                <div className="table-wrapper">
+                                    <table>
+                                        <thead><tr><th>Process</th>{Array.from({ length: numResources }).map((_, i) => <th key={i}>R{i}</th>)}</tr></thead>
+                                        <tbody>
+                                            {max.map((row, i) => (
+                                                <tr key={i}>
+                                                    <td><strong>P{i}</strong></td>
+                                                    {row.map((v, j) => <td key={j}>{v}</td>)}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            {/* Need */}
+                            <div className="card matrix-card">
+                                <h3>Need Matrix <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 400 }}>(Max âˆ’ Allocation)</span></h3>
+                                <NeedTable allocation={allocation} max={max} numResources={numResources} />
+                            </div>
+
+                            {/* Available */}
+                            <div className="card matrix-card">
+                                <h3>Available Resources</h3>
+                                <div className="table-wrapper">
+                                    <table>
+                                        <thead><tr>{Array.from({ length: numResources }).map((_, i) => <th key={i}>R{i}</th>)}</tr></thead>
+                                        <tbody>
+                                            <tr>{available.map((v, i) => <td key={i}>{v}</td>)}</tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+
+                {activeTab === 'chart' && (
+                    <motion.div
+                        key="chart"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        className="tab-panel"
+                    >
+                        <div className="card">
+                            <h3><BarChart2 size={18} /> Resource Distribution</h3>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                                Breakdown of available vs allocated resources by type.
+                            </p>
+                            <div style={{ height: '380px', marginTop: '2rem' }}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData} barGap={8}>
+                                        <defs>
+                                            <linearGradient id="gradAvail" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.9} />
+                                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0.3} />
+                                            </linearGradient>
+                                            <linearGradient id="gradAlloc" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#a855f7" stopOpacity={0.9} />
+                                                <stop offset="95%" stopColor="#a855f7" stopOpacity={0.3} />
+                                            </linearGradient>
+                                        </defs>
+                                        <XAxis dataKey="name" fontSize={13} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
+                                        <YAxis fontSize={13} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
+                                        <Tooltip
+                                            contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px' }}
+                                        />
+                                        <Legend />
+                                        <Bar dataKey="Available" fill="url(#gradAvail)" radius={[6, 6, 0, 0]} />
+                                        <Bar dataKey="Allocated" fill="url(#gradAlloc)" radius={[6, 6, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* â”€â”€ BOTTOM CTA â”€â”€ */}
+            <motion.div
+                className="results-cta"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.8 }}
+            >
+                <button className="primary btn-large" onClick={onBack}>
+                    <ArrowLeft size={18} /> Run Another Simulation
+                </button>
+            </motion.div>
+
+            <footer className="app-footer">
+                <p className="footer-tagline">Computational OS Simulation Framework v2.0</p>
+                <p className="footer-credit">Architected by Vennela Barnana</p>
+            </footer>
+        </div>
+    );
+};
+
+export default Results;
+
+
+================================================================================
+FILE: frontend/src/components/InputTable.jsx
+================================================================================
+import React from 'react';
+
+const InputTable = ({ title, matrix, setMatrix, numResources }) => {
+    const handleCellChange = (rowIndex, colIndex, value) => {
+        const val = parseInt(value) || 0;
+        const newMatrix = [...matrix];
+        newMatrix[rowIndex][colIndex] = val;
+        setMatrix(newMatrix);
+    };
+
+    return (
+        <div className="card matrix-card">
+            <h3>{title}</h3>
+            <div className="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Process</th>
+                            {Array.from({ length: numResources }).map((_, i) => (
+                                <th key={i}>R{i}</th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {matrix.map((row, i) => (
+                            <tr key={i}>
+                                <td><strong>P{i}</strong></td>
+                                {row.map((val, j) => (
+                                    <td key={j}>
+                                        <input 
+                                            type="number" 
+                                            value={val} 
+                                            onChange={(e) => handleCellChange(i, j, e.target.value)}
+                                        />
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+};
+
+export default InputTable;
+
+
+
+================================================================================
+FILE: frontend/src/components/ResultDisplay.jsx
+================================================================================
+import React from 'react';
+import { ShieldCheck, ShieldAlert, ChevronRight } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const ResultDisplay = ({ result }) => {
+    if (!result) return null;
+
+    return (
+        <motion.div 
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="card"
+            style={{ marginTop: '2rem' }}
+        >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                <div className={`status-badge ${result.safe ? 'status-safe' : 'status-unsafe'}`} style={{ padding: '0.75rem' }}>
+                    {result.safe ? <ShieldCheck size={32} /> : <ShieldAlert size={32} />}
+                </div>
+                <div>
+                    <h2 style={{ margin: 0, fontSize: '1.5rem', color: result.safe ? 'var(--success)' : 'var(--error)' }}>
+                        {result.safe ? 'System is in Safe State' : 'Unsafe State Detected'}
+                    </h2>
+                    <p style={{ margin: '0.25rem 0 0', color: 'var(--text-muted)' }}>
+                        {result.message}
+                    </p>
+                </div>
+            </div>
+
+            {result.safe && result.sequence.length > 0 && (
+                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '1.5rem', borderRadius: '1rem', marginTop: '2rem' }}>
+                    <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span style={{ height: '2px', width: '20px', background: 'var(--primary)', borderRadius: '1px' }}></span>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.05em' }}>Validated Execution Sequence</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                        {result.sequence.map((p, i) => (
+                            <React.Fragment key={i}>
+                                <motion.div 
+                                    initial={{ scale: 0.8, opacity: 0 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    transition={{ delay: i * 0.1 }}
+                                    className="status-badge status-safe"
+                                    style={{ padding: '0.6rem 1.2rem', fontWeight: 700 }}
+                                >
+                                    {p}
+                                </motion.div>
+                                {i < result.sequence.length - 1 && <ChevronRight size={18} style={{ color: 'var(--text-dim)' }} />}
+                            </React.Fragment>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </motion.div>
+    );
+};
+
+export default ResultDisplay;
+
+
+
+================================================================================
+FILE: frontend/src/components/Visualization.jsx
+================================================================================
+import React from 'react';
+import { Activity, CheckCircle2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+const Visualization = ({ steps, currentStep }) => {
+    if (!steps || steps.length === 0) return null;
+
+    return (
+        <div className="visualization-container">
+            <h3><Activity size={18}/> System Execution Trace</h3>
+            <div className="execution-steps">
+                <AnimatePresence mode="popLayout">
+                    {steps.slice(0, currentStep + 1).map((step, i) => (
+                        <motion.div 
+                            key={i} 
+                            initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                            animate={{ opacity: 1, x: 0, scale: 1 }}
+                            className="step-item"
+                        >
+                            <div className="step-header">
+                                <span className="step-pid">Step {i + 1}: {step.message}</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span className="status-badge status-safe" style={{ fontSize: '0.65rem' }}>Resource Released</span>
+                                    <CheckCircle2 size={14} className="text-success" style={{ color: 'var(--success)' }} />
+                                </div>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '0.75rem' }}>
+                                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.5rem', borderRadius: '0.5rem' }}>
+                                    <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Initial Work</div>
+                                    <code style={{ fontSize: '0.75rem', display: 'block' }}>[{step.workBefore.join(', ')}]</code>
+                                </div>
+                                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.5rem', borderRadius: '0.5rem' }}>
+                                    <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Allocation</div>
+                                    <code style={{ fontSize: '0.75rem', display: 'block' }}>[{step.allocation.join(', ')}]</code>
+                                </div>
+                                <div style={{ background: 'rgba(99, 102, 241, 0.1)', padding: '0.5rem', borderRadius: '0.5rem', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+                                    <div style={{ fontSize: '0.65rem', color: 'var(--primary-light)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Final Work</div>
+                                    <code style={{ fontSize: '0.75rem', display: 'block', color: 'var(--primary-light)' }}>[{step.workAfter.join(', ')}]</code>
+                                </div>
+                            </div>
+                        </motion.div>
+                    ))}
+                </AnimatePresence>
+            </div>
+        </div>
+    );
+};
+
+export default Visualization;
+
+
+
+================================================================================
+FILE: frontend/src/services/api.js
+================================================================================
+/**
+ * API Service for Banker's Algorithm
+ */
+
+import axios from 'axios';
+
+const API_BASE = '/api';
+
+export const runSimulation = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE}/run`, data);
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+};
+
+export const requestResources = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE}/request`, data);
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+};
+
+export const calculateNeed = async (data) => {
+    try {
+        const response = await axios.post(`${API_BASE}/calculate-need`, data);
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+};
+
+export const fetchHistory = async () => {
+    try {
+        const response = await axios.get(`${API_BASE}/history`);
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+};
+
+
+================================================================================
+FILE: backend/package.json
+================================================================================
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^4.18.2",
+    "firebase-admin": "^13.7.0"
+  }
+}
+
+
+================================================================================
+FILE: backend/server.js
+================================================================================
+/**
+ * Main Server Entry
+ */
+
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+const bankerRoutes = require('./routes/bankerRoutes');
+
+const app = express();
+const PORT = process.env.PORT || 8080;
+
+app.use(cors());
+app.use(express.json());
+
+// Debug Path Logs
+console.log('Server starting... CWD:', process.cwd());
+const staticPath = path.join(process.cwd(), 'frontend', 'dist');
+if (fs.existsSync(staticPath)) {
+    console.log('Static dir found:', staticPath);
+    console.log('Files:', fs.readdirSync(staticPath));
+} else {
+    console.error('CRITICAL: Static dir missing at', staticPath);
+}
+
+// 1. Precise Routes
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/ping', (req, res) => res.json({ status: 'pong' }));
+
+// 2. API Routes
+app.use('/api', bankerRoutes);
+
+// 3. Static Files
+app.use(express.static(staticPath));
+
+// 4. Catch-all for SPA
+app.get('*', (req, res) => {
+    const indexPath = path.join(staticPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+    } else {
+        res.status(404).send('Banker Simulator Error: index.html not found at ' + indexPath);
+    }
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server listening on Port ${PORT}`);
+});
+
+
+================================================================================
+FILE: backend/routes/bankerRoutes.js
+================================================================================
+/**
+ * Banker's Algorithm Routes
+ */
+
+const express = require('express');
+const router = express.Router();
+const { runSimulation, processRequest, getNeed } = require('../controllers/bankerController');
+
+router.post('/run', runSimulation);
+router.post('/request', processRequest);
+router.post('/calculate-need', getNeed);
+
+module.exports = router;
+
+
+================================================================================
+FILE: backend/controllers/bankerController.js
+================================================================================
+/**
+ * Banker's Algorithm Controller
+ */
+
+const { calculateNeed, checkSafety, handleRequest } = require('../services/bankerService');
+
+const runSimulation = (req, res) => {
+    const { allocation, max, available } = req.body;
+
+    if (!allocation || !max || !available) {
+        return res.status(400).json({ error: "Missing required simulation data." });
+    }
+
+    try {
+        const result = checkSafety(available, max, allocation);
+        res.json({
+            safe: result.safe,
+            sequence: result.sequence,
+            steps: result.steps,
+            message: result.message
+        });
+    } catch (err) {
+        res.status(500).json({ error: "Internal simulation error." });
+    }
+};
+
+const processRequest = (req, res) => {
+    const { processIdx, request, available, max, allocation } = req.body;
+
+    if (processIdx === undefined || !request || !available || !max || !allocation) {
+        return res.status(400).json({ error: "Missing required request data." });
+    }
+
+    try {
+        const result = handleRequest(processIdx, request, available, max, allocation);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ error: "Internal request processing error." });
+    }
+};
+
+const getNeed = (req, res) => {
+    const { max, allocation } = req.body;
+    if (!max || !allocation) {
+        return res.status(400).json({ error: "Max and Allocation matrices required." });
+    }
+    const need = calculateNeed(max, allocation);
+    res.json({ need });
+};
+
+module.exports = {
+    runSimulation,
+    processRequest,
+    getNeed
+};
+
+
+================================================================================
+FILE: backend/services/bankerService.js
+================================================================================
+/**
+ * Banker's Algorithm Service
+ */
+
+const calculateNeed = (max, allocation) => {
+    return max.map((row, i) => 
+        row.map((val, j) => val - allocation[i][j])
+    );
+};
+
+const checkSafety = (available, max, allocation) => {
+    const n = max.length;
+    const m = available.length;
+    const need = calculateNeed(max, allocation);
+    
+    const finish = Array(n).fill(false);
+    const work = [...available];
+    const sequence = [];
+    const steps = [];
+
+    let count = 0;
+    while (count < n) {
+        let found = false;
+        for (let i = 0; i < n; i++) {
+            if (!finish[i]) {
+                let canAllocate = true;
+                for (let j = 0; j < m; j++) {
+                    if (need[i][j] > work[j]) {
+                        canAllocate = false;
+                        break;
+                    }
+                }
+
+                if (canAllocate) {
+                    const beforeWork = [...work];
+                    for (let k = 0; k < m; k++) {
+                        work[k] += allocation[i][k];
+                    }
+                    
+                    finish[i] = true;
+                    sequence.push(`P${i}`);
+                    steps.push({
+                        process: `P${i}`,
+                        workBefore: beforeWork,
+                        allocation: allocation[i],
+                        workAfter: [...work],
+                        message: `Process P${i} granted. Resources released.`
+                    });
+                    
+                    found = true;
+                    count++;
+                }
+            }
+        }
+
+        if (!found) break;
+    }
+
+    const safe = count === n;
+    return {
+        safe,
+        sequence: safe ? sequence : [],
+        steps,
+        message: safe ? "System is in a safe state." : "System is in an unsafe state!"
+    };
+};
+
+const handleRequest = (processIdx, request, available, max, allocation) => {
+    const m = available.length;
+    const need = calculateNeed(max, allocation);
+
+    // Check against need
+    for (let j = 0; j < m; j++) {
+        if (request[j] > need[processIdx][j]) {
+            return { error: "Request exceeds maximum claim." };
+        }
+    }
+
+    // Check against available
+    for (let j = 0; j < m; j++) {
+        if (request[j] > available[j]) {
+            return { error: "Resources not available (Process must wait)." };
+        }
+    }
+
+    // Pretend to allocate
+    const newAvailable = available.map((val, j) => val - request[j]);
+    const newAllocation = allocation.map((row, i) => 
+        i === processIdx ? row.map((val, j) => val + request[j]) : [...row]
+    );
+
+    const safetyResult = checkSafety(newAvailable, max, newAllocation);
+    
+    if (safetyResult.safe) {
+        return {
+            success: true,
+            newState: {
+                available: newAvailable,
+                allocation: newAllocation,
+                need: calculateNeed(max, newAllocation)
+            },
+            safetyResult
+        };
+    } else {
+        return {
+            success: false,
+            message: "Request denied. State would be unsafe.",
+            safetyResult
+        };
+    }
+};
+
+module.exports = {
+    calculateNeed,
+    checkSafety,
+    handleRequest
+};
+
+
+================================================================================
+END OF FILE
+================================================================================
